@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { jwtDecode } from "jwt-decode";
 
 export default async function MainPage() {
-   const allowed = await checkRoute("leads");
+   const allowed = await checkRoute("Leads");
    if (!allowed) notFound();
  
    interface DecodedToken {

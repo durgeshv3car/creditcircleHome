@@ -23,12 +23,22 @@ interface FilterProps {
   selectedValues: SelectedValues;
   setSelectedValues: React.Dispatch<React.SetStateAction<SelectedValues>>;
   data: Record<string, any>[];
+  filterOptions?: Record<string, string[]>;
+  phoneSearch?: string;
+  setPhoneSearch?: React.Dispatch<React.SetStateAction<string>>;
+  onFilter: () => void;
+  onReset: () => void;
 }
 
 export default function Filter({
   selectedValues,
   setSelectedValues,
   data,
+  filterOptions,
+  phoneSearch = "",
+  setPhoneSearch,
+  onFilter,
+  onReset,
 }: FilterProps) {
   const [openFilter, setOpenFilter] = useState<keyof SelectedValues | null>(
     null
@@ -79,49 +89,62 @@ export default function Filter({
   };
 
   useEffect(() => {
-    if (!data || data.length === 0) return;
-
     const newDropdowns: Partial<Record<keyof SelectedValues, string[]>> = {};
-    
+
     for (const field in selectedValues) {
       const key = field as keyof SelectedValues;
-      const values = data.map(fieldPaths[key]).filter((value) => value !== undefined && value !== null);
-      
+      const backendValues = filterOptions?.[field];
+
       // Handle special fields
       if (["netMonthlyIncome", "desiredLoanAmount", "businessTurnover", "businessIncome", "studentIncome"].includes(field)) {
-        // Income ranges
         newDropdowns[key] = ["All", ...incomeRanges.map(r => r.label)];
-      } 
-      else if (["hasCreditCard", "hasGST"].includes(field)) {
-        // Boolean fields
+      } else if (["hasCreditCard", "hasGST"].includes(field)) {
         newDropdowns[key] = ["All", "Yes", "No"];
-      }
-      else if (field === "yearsInBusiness") {
-        // Extract years from dates and create unique year list
-        const years = new Set<string>();
-        values.forEach((value) => {
-          if (value) {
-            const date = new Date(value);
-            if (!isNaN(date.getTime())) {
-              years.add(date.getFullYear().toString());
-            }
+      } else if (Array.isArray(backendValues) && backendValues.length > 0) {
+        if (field === "phoneNumber") {
+          const trimmed = phoneSearch.trim();
+          const merged = new Set<string>(backendValues);
+          const selectedPhone: unknown = selectedValues.phoneNumber;
+          if (typeof selectedPhone === "string" && selectedPhone.trim()) {
+            merged.add(selectedPhone.trim());
           }
-        });
-        newDropdowns[key] = ["All", ...Array.from(years).sort((a, b) => b.localeCompare(a))]; // Sort years in descending order
-      }
-      else {
-        const strValues = values
-          .map((v) => {
-            if (v === null || v === undefined) return "";
-            if (typeof v === "object") return String(v?.name ?? v?.label ?? "");
-            return String(v);
-          })
-          .filter(Boolean);
-        newDropdowns[key] = ["All", ...Array.from(new Set(strValues)).sort()];
+          if (trimmed && !merged.has(trimmed)) {
+            newDropdowns[key] = ["All", trimmed, ...Array.from(merged)];
+          } else {
+            newDropdowns[key] = ["All", ...Array.from(merged)];
+          }
+        } else {
+          newDropdowns[key] = ["All", ...backendValues];
+        }
+      } else if (field === "phoneNumber" && phoneSearch.trim()) {
+        newDropdowns[key] = ["All", phoneSearch.trim()];
+      } else {
+        const values = (data || []).map(fieldPaths[key]).filter((value) => value !== undefined && value !== null);
+        if (field === "yearsInBusiness") {
+          const years = new Set<string>();
+          values.forEach((value) => {
+            if (value) {
+              const date = new Date(value);
+              if (!isNaN(date.getTime())) {
+                years.add(date.getFullYear().toString());
+              }
+            }
+          });
+          newDropdowns[key] = ["All", ...Array.from(years).sort((a, b) => b.localeCompare(a))];
+        } else {
+          const strValues = values
+            .map((v) => {
+              if (v === null || v === undefined) return "";
+              if (typeof v === "object") return String(v?.name ?? v?.label ?? "");
+              return String(v);
+            })
+            .filter(Boolean);
+          newDropdowns[key] = ["All", ...Array.from(new Set(strValues)).sort()];
+        }
       }
     }
     setDropdownOptions(newDropdowns);
-  }, [fieldPaths, selectedValues, data]);
+  }, [fieldPaths, selectedValues, data, filterOptions, phoneSearch]);
 
 const FIELD_LABELS: Record<string, string> = {
   phoneNumber: "Phone Number",
@@ -208,6 +231,7 @@ const formatOptionLabel = (option: any): string => {
       resetValues[key] = null;
     });
     setSelectedValues(resetValues);
+    onReset();
   };
 
   const activeFiltersCount = (Object.keys(selectedValues) as (keyof SelectedValues)[]).filter(
@@ -305,10 +329,12 @@ const formatOptionLabel = (option: any): string => {
                   )}
                 </div>
 
-                <Command className="w-full">
+                <Command className="w-full" shouldFilter={field !== "phoneNumber"}>
                   <div className="border-b border-slate-100">
                     <CommandInput
                       placeholder={`Search ${formatFieldLabel(field)}...`}
+                      value={field === "phoneNumber" ? phoneSearch : undefined}
+                      onValueChange={field === "phoneNumber" ? setPhoneSearch : undefined}
                       className="text-xs h-9 py-1.5 border-0 focus:ring-0 outline-none w-full placeholder:text-slate-400"
                     />
                   </div>
@@ -359,6 +385,26 @@ const formatOptionLabel = (option: any): string => {
             </Popover>
           );
         })}
+
+        {/* Filter & Reset Buttons in 18th slot of 3x6 grid */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleReset}
+            className="flex-1 h-9 px-2.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 text-xs font-semibold rounded-md shadow-2xs transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer group"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 group-hover:-rotate-45 transition-all duration-200" />
+            Reset
+          </button>
+          <button
+            type="button"
+            onClick={onFilter}
+            className="flex-1 h-9 px-2.5 bg-gradient-to-r from-[#FF6B4A] via-orange-500 to-[#F48220] hover:from-[#E65A38] hover:via-orange-600 hover:to-[#D9532F] text-white text-xs font-semibold rounded-md shadow-xs hover:shadow-md hover:shadow-orange-500/25 flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer group"
+          >
+            <FilterIcon className="w-3.5 h-3.5 group-hover:scale-110 transition-transform duration-200" />
+            Filter
+          </button>
+        </div>
       </div>
     </div>
   );

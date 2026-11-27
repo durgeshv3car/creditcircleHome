@@ -14,9 +14,11 @@ import { updateUser } from "../../services/adminUsers/api";
 export default function PermissionPage({
   role,
   permissions,
+  token,
 }: {
   role: string;
   permissions: string[];
+  token: string;
 }) {
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
   const [allPermissions, setAllPermissions] = useState<string[]>([]);
@@ -62,15 +64,28 @@ export default function PermissionPage({
 
 
   const handleSubmit = async () => {
-  const res = await updateUser(leadId, undefined, undefined, undefined, selectedPermissions);
-  if (res.success) {
-    toast.success("Permission updated successfully");
-    router.push("/dashboard", { scroll: false });
-  } else {
-    console.error("Failed to update permissions", res.data);
-  }
-};
+    const res = await updateUser(
+      leadId,
+      undefined,
+      undefined,
+      undefined,
+      selectedPermissions,
+      token
+    );
+    if (res.success) {
+      toast.success("Permission updated successfully");
+      router.push("/dashboard", { scroll: false });
+    } else {
+      console.error("Failed to update permissions", res.data);
+      toast.error(res.data?.message || "Failed to update permissions");
+    }
+  };
 
+  useEffect(() => {
+    if (!leadId) {
+      router.push("/dashboard");
+    }
+  }, [leadId, router]);
 
   const handleSelectAll = () => {
     if (selectedPermissions.length === allPermissions.length) {
@@ -81,7 +96,7 @@ export default function PermissionPage({
   };
 
   if (!leadId) {
-    router.push("/dashboard");
+    return null;
   }
 
   return (

@@ -123,6 +123,9 @@ import { cn } from "@/lib/utils";
 interface ExampleTwoProps {
   selectedValues: SelectedValues;
   setSelectedValues: React.Dispatch<React.SetStateAction<SelectedValues>>;
+  appliedFilters: SelectedValues;
+  onSearch: () => void;
+  onReset: () => void;
   tableData: DataProps[];
   tableColumns: ColumnDef<DataProps, any>[];
   setRefresh: React.Dispatch<React.SetStateAction<boolean>>;
@@ -148,6 +151,9 @@ interface ExampleTwoProps {
 const ExampleTwo = <TData extends Record<string, any>>({
   selectedValues,
   setSelectedValues,
+  appliedFilters,
+  onSearch,
+  onReset,
   tableData,
   tableColumns,
   setRefresh,
@@ -348,6 +354,8 @@ const ExampleTwo = <TData extends Record<string, any>>({
             allFilterOptions={allFilterOptions}
             searchTerm={searchTerm}
             setSearchTerm={setSearchTerm}
+            onSearch={onSearch}
+            onReset={onReset}
           />
         </React.Suspense>
       </div>
@@ -389,7 +397,7 @@ const ExampleTwo = <TData extends Record<string, any>>({
                     <SelectItem
                       key={opt.value}
                       value={opt.value}
-                      className="rounded-md text-xs cursor-pointer py-1.5 px-2.5 text-slate-700 hover:text-slate-900 focus:bg-slate-100"
+                      className="rounded-md text-xs font-medium cursor-pointer py-1.5 px-2.5 text-slate-700 hover:bg-[#FFF1ED] hover:text-[#EA580C] focus:bg-[#FFF1ED] focus:text-[#EA580C] data-[state=checked]:text-[#EA580C] data-[state=checked]:font-semibold transition-colors"
                     >
                       {opt.label}
                     </SelectItem>
@@ -433,10 +441,10 @@ const ExampleTwo = <TData extends Record<string, any>>({
                       <SelectValue placeholder="Partner" />
                     </SelectTrigger>
                     <SelectContent className="rounded-lg border border-slate-200 bg-white shadow-lg p-1">
-                      <SelectItem value="Cashe" className="rounded-md text-xs cursor-pointer">
+                      <SelectItem value="Cashe" className="rounded-md text-xs font-medium cursor-pointer text-slate-700 hover:bg-[#FFF1ED] hover:text-[#EA580C] focus:bg-[#FFF1ED] focus:text-[#EA580C] data-[state=checked]:text-[#EA580C] data-[state=checked]:font-semibold transition-colors">
                         Cashe
                       </SelectItem>
-                      <SelectItem value="Mpocket" className="rounded-md text-xs cursor-pointer">
+                      <SelectItem value="Mpocket" className="rounded-md text-xs font-medium cursor-pointer text-slate-700 hover:bg-[#FFF1ED] hover:text-[#EA580C] focus:bg-[#FFF1ED] focus:text-[#EA580C] data-[state=checked]:text-[#EA580C] data-[state=checked]:font-semibold transition-colors">
                         Mpocket
                       </SelectItem>
                     </SelectContent>
@@ -450,13 +458,13 @@ const ExampleTwo = <TData extends Record<string, any>>({
                       <SelectValue placeholder="Status" />
                     </SelectTrigger>
                     <SelectContent className="rounded-lg border border-slate-200 bg-white shadow-lg p-1">
-                      <SelectItem value="approved" className="rounded-md text-xs cursor-pointer">
+                      <SelectItem value="approved" className="rounded-md text-xs font-medium cursor-pointer text-slate-700 hover:bg-[#FFF1ED] hover:text-[#EA580C] focus:bg-[#FFF1ED] focus:text-[#EA580C] data-[state=checked]:text-[#EA580C] data-[state=checked]:font-semibold transition-colors">
                         Approved
                       </SelectItem>
-                      <SelectItem value="rejected" className="rounded-md text-xs cursor-pointer">
+                      <SelectItem value="rejected" className="rounded-md text-xs font-medium cursor-pointer text-slate-700 hover:bg-[#FFF1ED] hover:text-[#EA580C] focus:bg-[#FFF1ED] focus:text-[#EA580C] data-[state=checked]:text-[#EA580C] data-[state=checked]:font-semibold transition-colors">
                         Rejected
                       </SelectItem>
-                      <SelectItem value="Exist" className="rounded-md text-xs cursor-pointer">
+                      <SelectItem value="Exist" className="rounded-md text-xs font-medium cursor-pointer text-slate-700 hover:bg-[#FFF1ED] hover:text-[#EA580C] focus:bg-[#FFF1ED] focus:text-[#EA580C] data-[state=checked]:text-[#EA580C] data-[state=checked]:font-semibold transition-colors">
                         Exist
                       </SelectItem>
                     </SelectContent>
@@ -573,7 +581,7 @@ const ExampleTwo = <TData extends Record<string, any>>({
                 columns={tableColumns}
                 selectedRowsData={selectedRowsData}
                 selected={selected}
-                selectedValues={selectedValues}
+                selectedValues={appliedFilters}
               />
             </React.Suspense>
 
@@ -843,7 +851,7 @@ const ExampleTwo = <TData extends Record<string, any>>({
                     <SelectItem
                       key={v}
                       value={String(v)}
-                      className="rounded-md text-xs cursor-pointer"
+                      className="rounded-md text-xs font-medium cursor-pointer text-slate-700 hover:bg-[#FFF1ED] hover:text-[#EA580C] focus:bg-[#FFF1ED] focus:text-[#EA580C] data-[state=checked]:text-[#EA580C] data-[state=checked]:font-semibold transition-colors"
                     >
                       {v}
                     </SelectItem>
@@ -869,7 +877,7 @@ const ExampleTwo = <TData extends Record<string, any>>({
             onClose={() => setIsModalOpenOffer(false)}
             onSelectOffer={(offer) => setSelectedOffer(offer)}
             selected={selected}
-            selectedValues={selectedValues}
+            selectedValues={appliedFilters}
           />
         )}
       </React.Suspense>

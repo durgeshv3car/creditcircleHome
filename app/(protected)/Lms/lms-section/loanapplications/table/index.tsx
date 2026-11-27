@@ -115,6 +115,12 @@ const formatColumnLabel = (id: string): string => {
 interface ExampleTwoProps {
   selectedValues: SelectedValues;
   setSelectedValues: React.Dispatch<React.SetStateAction<SelectedValues>>;
+  onFilter: () => void;
+  onReset: () => void;
+  filterOptions?: Record<string, string[]>;
+  phoneSearch?: string;
+  setPhoneSearch?: React.Dispatch<React.SetStateAction<string>>;
+  allData?: any[];
   tableData: any[];
   tableColumns: ColumnDef<any, any>[];
   token: string;
@@ -135,6 +141,12 @@ interface ExampleTwoProps {
 const ExampleTwo: React.FC<ExampleTwoProps> = ({
   selectedValues,
   setSelectedValues,
+  onFilter,
+  onReset,
+  filterOptions,
+  phoneSearch,
+  setPhoneSearch,
+  allData,
   tableData,
   tableColumns,
   token,
@@ -223,13 +235,35 @@ const ExampleTwo: React.FC<ExampleTwoProps> = ({
   }, [pageSize]);
 
   const handleSelectChangeStatusPartner = (val: string) => {
+    setCurrentPage(1);
     setSelectedStatusPartner(val);
     table.resetColumnFilters();
   };
 
   const handleSelectChangeStatus = (val: string) => {
+    setCurrentPage(1);
     setSelectedStatus(val);
     table.resetColumnFilters();
+  };
+
+  const hasActiveToolbarOrFilters = React.useMemo(() => {
+    const hasFilter = Object.values(selectedValues || {}).some(
+      (v) => v !== null && v !== undefined && String(v).trim() !== "" && v !== "All"
+    );
+    const hasPartner = Boolean(selectedStatusPartner && selectedStatusPartner !== "Partners");
+    const hasStatus = Boolean(selectedStatus && selectedStatus !== "Status");
+    return hasFilter || hasPartner || hasStatus;
+  }, [selectedValues, selectedStatusPartner, selectedStatus]);
+
+  const handleResetAll = () => {
+    const cleared = Object.fromEntries(
+      Object.keys(selectedValues).map((key) => [key, null])
+    ) as unknown as SelectedValues;
+    setSelectedValues(cleared);
+    setSelectedStatus("");
+    setSelectedStatusPartner("");
+    setCurrentPage(1);
+    onReset();
   };
 
   return (
@@ -239,7 +273,12 @@ const ExampleTwo: React.FC<ExampleTwoProps> = ({
         <Filter
           selectedValues={selectedValues}
           setSelectedValues={setSelectedValues}
-          data={tableData}
+          data={allData ?? tableData}
+          filterOptions={filterOptions}
+          phoneSearch={phoneSearch}
+          setPhoneSearch={setPhoneSearch}
+          onFilter={onFilter}
+          onReset={onReset}
         />
       </div>
 
@@ -258,9 +297,8 @@ const ExampleTwo: React.FC<ExampleTwoProps> = ({
                   Loan Applications Data
                 </h2>
                 <span className="px-2 py-0.5 rounded-sm text-xs font-semibold bg-[#FFF1ED] text-[#EA580C]">
-                  {recordsCount
-                    ? `${recordsCount.toLocaleString()} applications`
-                    : "Directory"}
+                  {recordsCount.toLocaleString()}{" "}
+                  {recordsCount === 1 ? "application" : "applications"}
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-normal mt-0.5">
@@ -469,6 +507,34 @@ const ExampleTwo: React.FC<ExampleTwoProps> = ({
         )}
 
         {/* Table Component */}
+        {!isLoading && table.getRowModel().rows.length === 0 ? (
+          <div className="w-full py-14 px-6 my-2 rounded-md border border-dashed border-slate-200/90 bg-gradient-to-b from-[#EEF2FF]/40 via-white to-[#FFF1ED]/30 flex flex-col items-center justify-center text-center">
+            <div className="relative mb-4">
+              <div className="w-14 h-14 rounded-xl bg-[#101E4E] text-white shadow-md shadow-slate-900/10 flex items-center justify-center">
+                <FileSpreadsheet className="w-7 h-7 text-white stroke-[1.75]" />
+              </div>
+              <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#FFF1ED] border-2 border-white text-[#FF6B4A] flex items-center justify-center shadow-xs">
+                <Search className="w-3 h-3 stroke-[2.5]" />
+              </span>
+            </div>
+            <h3 className="text-base font-bold text-[#101E4E] tracking-tight">
+              No loan applications found
+            </h3>
+            <p className="text-xs text-slate-500 mt-1.5 max-w-md leading-relaxed">
+              We couldn&apos;t find any loan applications matching your current filters, partner, status, or date range.
+            </p>
+            {hasActiveToolbarOrFilters && (
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="mt-5 inline-flex items-center gap-2 px-4 h-9 rounded-md text-xs font-semibold bg-gradient-to-r from-[#FF6B4A] via-orange-500 to-[#F48220] hover:from-[#E65A38] hover:via-orange-600 hover:to-[#D9532F] text-white shadow-xs hover:shadow-md hover:shadow-orange-500/25 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer group"
+              >
+                <RotateCcw className="w-3.5 h-3.5 group-hover:-rotate-45 transition-transform duration-200" />
+                Reset all filters
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <Table className="w-full text-left border-collapse">
             <TableHeader>
@@ -568,7 +634,7 @@ const ExampleTwo: React.FC<ExampleTwoProps> = ({
                     </TableRow>
                   );
                 })
-              ) : table.getRowModel().rows.length ? (
+              ) : (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
@@ -585,27 +651,11 @@ const ExampleTwo: React.FC<ExampleTwoProps> = ({
                     ))}
                   </TableRow>
                 ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={table.getVisibleLeafColumns().length || 1}
-                    className="h-36 text-center"
-                  >
-                    <div className="flex flex-col items-center justify-center gap-1.5 text-slate-400">
-                      <FileSpreadsheet className="w-8 h-8 text-slate-300 stroke-[1.5]" />
-                      <p className="text-xs font-semibold text-slate-600">
-                        No loan applications found
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        Try adjusting your filters or date range
-                      </p>
-                    </div>
-                  </TableCell>
-                </TableRow>
               )}
             </TableBody>
           </Table>
         </div>
+        )}
 
         {/* Bottom Pagination & Records count bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 pt-5 mt-3 border-t border-slate-100">
@@ -622,16 +672,18 @@ const ExampleTwo: React.FC<ExampleTwoProps> = ({
             <span className="font-semibold text-slate-800">
               {recordsCount.toLocaleString()}
             </span>{" "}
-            applications
+            {recordsCount === 1 ? "application" : "applications"}
           </div>
 
-          <div className="flex items-center gap-3">
-            <TablePagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={(page) => setCurrentPage(page)}
-            />
-          </div>
+          {totalPages > 0 && (
+            <div className="flex items-center gap-3">
+              <TablePagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={(page) => setCurrentPage(page)}
+              />
+            </div>
+          )}
         </div>
       </div>
 

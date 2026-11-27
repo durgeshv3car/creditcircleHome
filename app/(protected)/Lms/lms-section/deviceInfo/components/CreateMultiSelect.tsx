@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Popover,
   PopoverContent,
@@ -20,6 +20,7 @@ import {
   Phone,
   Smartphone,
   Check,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,10 @@ interface CategoryMultiSelectProps {
   selectedIds: string[];
   onChange: (newValues: string[]) => void;
   options: CategoryOption[] | string[];
+  onFetchPage?: (params: {
+    page: number;
+    search: string;
+  }) => Promise<{ items: string[]; hasMore: boolean }>;
 }
 
 const getFieldIcon = (field: string) => {
@@ -61,14 +66,80 @@ const CategoryMultiSelect: React.FC<CategoryMultiSelectProps> = ({
   selectedIds,
   onChange,
   options,
+  onFetchPage,
 }) => {
   const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [asyncItems, setAsyncItems] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const requestIdRef = useRef(0);
   const maxSelectedLabels = 1;
 
+  const isAsync = Boolean(onFetchPage);
   const safeSelectedIds = Array.isArray(selectedIds) ? selectedIds : [];
 
+  const loadPage = useCallback(
+    async (targetPage: number, search: string, append: boolean) => {
+      if (!onFetchPage) return;
+      const reqId = ++requestIdRef.current;
+      if (append) {
+        setIsLoadingMore(true);
+      } else {
+        setIsLoading(true);
+      }
+      try {
+        const res = await onFetchPage({ page: targetPage, search });
+        if (reqId !== requestIdRef.current) return;
+        setAsyncItems((prev) => {
+          if (!append) return res.items;
+          const seen = new Set(prev);
+          const next = [...prev];
+          res.items.forEach((item) => {
+            if (!seen.has(item)) {
+              seen.add(item);
+              next.push(item);
+            }
+          });
+          return next;
+        });
+        setPage(targetPage);
+        setHasMore(res.hasMore);
+      } catch (err) {
+        console.error("Error loading filter options:", err);
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setIsLoading(false);
+          setIsLoadingMore(false);
+        }
+      }
+    },
+    [onFetchPage]
+  );
+
+  // Fetch page 1 when popover opens or searchQuery changes (debounced)
+  useEffect(() => {
+    if (!isAsync || !open) return;
+    const delay = searchQuery ? 250 : 0;
+    const timer = setTimeout(() => {
+      loadPage(1, searchQuery, false);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [isAsync, open, searchQuery, loadPage]);
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (!isAsync || !hasMore || isLoading || isLoadingMore) return;
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    if (scrollTop + clientHeight >= scrollHeight - 24) {
+      loadPage(page + 1, searchQuery, true);
+    }
+  };
+
   // Normalize options to { id: string, title: string }
-  const normalizedOptions: CategoryOption[] = (options || []).map((opt) => {
+  const sourceOptions = isAsync ? asyncItems : options || [];
+  const normalizedOptions: CategoryOption[] = sourceOptions.map((opt) => {
     if (typeof opt === "object" && opt !== null) {
       return {
         id: String(opt.id ?? opt.title ?? ""),
@@ -165,49 +236,71 @@ const CategoryMultiSelect: React.FC<CategoryMultiSelectProps> = ({
           )}
         </div>
 
-        <Command className="w-full">
+        <Command className="w-full" shouldFilter={!isAsync}>
           <div className="border-b border-slate-100">
             <CommandInput
               placeholder={`Search ${displayTitle}...`}
+              value={isAsync ? searchQuery : undefined}
+              onValueChange={isAsync ? setSearchQuery : undefined}
               className="text-xs h-9 py-1.5 border-0 focus:ring-0 outline-none w-full placeholder:text-slate-400"
             />
           </div>
-          <CommandList className="max-h-56 overflow-y-auto p-1 clean-scrollbar">
-            <CommandEmpty className="py-4 text-center text-xs text-slate-400">
-              No {displayTitle.toLowerCase()} found.
-            </CommandEmpty>
-            {normalizedOptions.map((cat) => {
-              const isSelected = safeSelectedIds.includes(cat.id);
-              return (
-                <CommandItem
-                  key={cat.id}
-                  value={`${cat.id} ${cat.title}`}
-                  onSelect={() => toggleValue(cat.id)}
-                  className={cn(
-                    "text-xs rounded-md cursor-pointer py-1.5 px-2 flex items-center justify-between transition-colors",
-                    isSelected
-                      ? "bg-[#FFF1ED] text-[#EA580C] font-semibold"
-                      : "hover:bg-slate-50 text-slate-700"
-                  )}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div
+          <CommandList
+            onScroll={handleScroll}
+            className="max-h-56 overflow-y-auto p-1 clean-scrollbar"
+          >
+            {isLoading ? (
+              <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF6B4A]" />
+                <span>Loading {displayTitle.toLowerCase()}...</span>
+              </div>
+            ) : (
+              <>
+                {normalizedOptions.length === 0 && (
+                  <CommandEmpty className="py-4 text-center text-xs text-slate-400">
+                    No {displayTitle.toLowerCase()} found.
+                  </CommandEmpty>
+                )}
+                {normalizedOptions.map((cat) => {
+                  const isSelected = safeSelectedIds.includes(cat.id);
+                  return (
+                    <CommandItem
+                      key={cat.id}
+                      value={`${cat.id} ${cat.title}`}
+                      onSelect={() => toggleValue(cat.id)}
                       className={cn(
-                        "w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center transition-colors shrink-0",
+                        "text-xs rounded-md cursor-pointer py-1.5 px-2 flex items-center justify-between transition-colors",
                         isSelected
-                          ? "bg-[#FF6B4A] border-[#FF6B4A] text-white"
-                          : "border-slate-300 bg-white"
+                          ? "bg-[#FFF1ED] text-[#EA580C] font-semibold"
+                          : "hover:bg-slate-50 text-slate-700"
                       )}
                     >
-                      {isSelected && (
-                        <Check className="w-2.5 h-2.5 stroke-[2.5]" />
-                      )}
-                    </div>
-                    <span className="truncate">{cat.title}</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div
+                          className={cn(
+                            "w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center transition-colors shrink-0",
+                            isSelected
+                              ? "bg-[#FF6B4A] border-[#FF6B4A] text-white"
+                              : "border-slate-300 bg-white"
+                          )}
+                        >
+                          {isSelected && (
+                            <Check className="w-2.5 h-2.5 stroke-[2.5]" />
+                          )}
+                        </div>
+                        <span className="truncate">{cat.title}</span>
+                      </div>
+                    </CommandItem>
+                  );
+                })}
+                {isLoadingMore && (
+                  <div className="py-2 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
+                    <Loader2 className="w-3 h-3 animate-spin text-[#FF6B4A]" />
+                    <span>Loading more...</span>
                   </div>
-                </CommandItem>
-              );
-            })}
+                )}
+              </>
+            )}
           </CommandList>
         </Command>
       </PopoverContent>

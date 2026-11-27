@@ -78,6 +78,8 @@ const formatColumnLabel = (id: string): string => {
 interface ExampleTwoProps {
   selectedValues: SelectedValues;
   setSelectedValues: React.Dispatch<React.SetStateAction<SelectedValues>>;
+  onFilter: () => void;
+  onReset: () => void;
   tableData: any[];
   tableColumns: ColumnDef<any, any>[];
   allFilterOptions: Record<string, any>;
@@ -95,6 +97,8 @@ interface ExampleTwoProps {
 const ExampleTwo: React.FC<ExampleTwoProps> = ({
   selectedValues,
   setSelectedValues,
+  onFilter,
+  onReset,
   tableData,
   tableColumns,
   allFilterOptions,
@@ -182,6 +186,8 @@ const ExampleTwo: React.FC<ExampleTwoProps> = ({
           setSelectedValues={setSelectedValues}
           data={tableData}
           allFilterOptions={allFilterOptions}
+          onFilter={onFilter}
+          onReset={onReset}
         />
       </div>
 

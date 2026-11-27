@@ -57,7 +57,7 @@ export const updateUser = async (
     return { success: res.status === 200, data: res.data };
   } catch (error: any) {
     console.error("Error updating user:", error.message || error);
-    return { success: false };
+    return { success: false, data: error?.response?.data };
   }
 };
 

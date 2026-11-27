@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { SelectedValues } from "./DeviceInfo";
 import { DataProps } from "../table/columns";
 import CategoryMultiSelect from "./CreateMultiSelect";
+import { fetchDevicePhoneNumbers } from "@/app/(protected)/services/deviceInfo/api";
 import { SlidersHorizontal, RotateCcw, X, Filter as FilterIcon } from "lucide-react";
 
 interface FilterProps {
@@ -11,6 +12,8 @@ interface FilterProps {
   setSelectedValues: React.Dispatch<React.SetStateAction<SelectedValues>>;
   data: DataProps[];
   allFilterOptions: Record<string, any>;
+  onFilter: () => void;
+  onReset: () => void;
 }
 
 const formatFieldLabel = (field: string): string => {
@@ -28,6 +31,8 @@ export default function Filter({
   setSelectedValues,
   data,
   allFilterOptions,
+  onFilter,
+  onReset,
 }: FilterProps) {
   const [dropdownOptions, setDropdownOptions] = useState<
     Record<string, { id: string; title: string }[]>
@@ -62,6 +67,7 @@ export default function Filter({
       resetValues[key] = [];
     });
     setSelectedValues(resetValues);
+    onReset();
   };
 
   const removeSingleFilter = (field: string, value: string) => {
@@ -74,6 +80,21 @@ export default function Filter({
   const activeFiltersCount = Object.values(selectedValues).reduce(
     (acc, curr) => acc + (Array.isArray(curr) ? curr.length : 0),
     0
+  );
+
+  const fetchPhoneNumbersPage = useCallback(
+    async ({ page, search }: { page: number; search: string }) => {
+      const res = await fetchDevicePhoneNumbers({
+        page,
+        pageSize: 30,
+        search,
+      });
+      return {
+        items: Array.isArray(res?.data) ? res.data.map(String) : [],
+        hasMore: Boolean(res?.pagination?.hasMore),
+      };
+    },
+    []
   );
 
   return (
@@ -139,20 +160,31 @@ export default function Filter({
                 selectedIds={selectedValues[field] || []}
                 onChange={(newValues) => handleSelectChange(field, newValues)}
                 options={dropdownOptions[field] || []}
+                onFetchPage={
+                  field === "phoneNumber" ? fetchPhoneNumbersPage : undefined
+                }
               />
             </div>
           );
         })}
 
-        {/* Reset Action Button */}
-        <div className="flex items-center gap-2">
+        {/* Reset & Filter Action Buttons */}
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={handleReset}
-            className="h-10 px-4 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 text-xs font-semibold rounded-md shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+            className="flex-1 h-10 px-4 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 text-xs font-semibold rounded-md shadow-2xs transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer group"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
+            <RotateCcw className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 group-hover:-rotate-45 transition-all duration-200" />
             Reset
+          </button>
+          <button
+            type="button"
+            onClick={onFilter}
+            className="flex-1 h-10 px-4 bg-gradient-to-r from-[#FF6B4A] via-orange-500 to-[#F48220] hover:from-[#E65A38] hover:via-orange-600 hover:to-[#D9532F] text-white text-xs font-semibold rounded-md shadow-xs hover:shadow-md hover:shadow-orange-500/25 flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer group"
+          >
+            <FilterIcon className="w-3.5 h-3.5 group-hover:scale-110 transition-transform duration-200" />
+            Filter
           </button>
         </div>
       </div>

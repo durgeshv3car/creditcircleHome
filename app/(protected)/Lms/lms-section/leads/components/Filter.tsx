@@ -11,6 +11,8 @@ interface FilterProps {
   allFilterOptions: Record<string, string[]>;
   searchTerm: string;
   setSearchTerm: React.Dispatch<React.SetStateAction<string>>;
+  onSearch: () => void;
+  onReset: () => void;
 }
 
 const FIELD_ORDER = [
@@ -43,6 +45,8 @@ export default function Filter({
   allFilterOptions,
   searchTerm,
   setSearchTerm,
+  onSearch,
+  onReset,
 }: FilterProps) {
   const handleSelectChange = (field: string, newValues: string[]) => {
     setSelectedValues((prev) => ({
@@ -58,6 +62,7 @@ export default function Filter({
     });
     setSelectedValues(emptyValues);
     setSearchTerm("");
+    onReset();
   };
 
   const removeSingleFilter = (field: string, value: string) => {
@@ -154,6 +159,7 @@ export default function Filter({
           </button>
           <button
             type="button"
+            onClick={onSearch}
             className="flex-1 h-10 px-3.5 bg-gradient-to-r from-[#FF6B4A] via-orange-500 to-[#F48220] hover:from-[#E65A38] hover:via-orange-600 hover:to-[#D9532F] text-white text-xs font-semibold rounded-md shadow-xs hover:shadow-md hover:shadow-orange-500/25 hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer group"
           >
             <Search className="w-3.5 h-3.5 group-hover:scale-110 transition-transform duration-200" />

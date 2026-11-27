@@ -11,28 +11,46 @@ interface OverviewChartProps {
   height?: number;
   chartType?: "donut" | "pie" | "radialBar";
   labels?: string[];
+  totalLoans?: number;
+  appliedLoans?: number;
+  notAppliedLoans?: number;
+  skipFetch?: boolean;
 }
 
 const OverviewChart = ({
   height = 373,
   chartType = "radialBar",
   labels = ["Apply For Loan", "Not Apply"],
+  totalLoans,
+  appliedLoans,
+  notAppliedLoans,
+  skipFetch = false,
 }: OverviewChartProps) => {
   const [config] = useConfig();
   const { theme: mode } = useTheme();
 
-  const [loanCount, setLoanCount] = useState(0);
-  const [notApplied, setNotApplied] = useState(0);
-  const [applied, setApplied] = useState(0);
+  const [loanCount, setLoanCount] = useState(totalLoans ?? 0);
+  const [notApplied, setNotApplied] = useState(notAppliedLoans ?? 0);
+  const [applied, setApplied] = useState(appliedLoans ?? 0);
   const [startDate, setStartDate] = useState<string | null>(null);
   const [endDate, setEndDate] = useState<string | null>(null);
 
   const chartRef = useRef<any>(null);
 
+  // Sync counts when passed from parent DashboardPage to avoid duplicate API calls
+  useEffect(() => {
+    if (skipFetch) {
+      setLoanCount(totalLoans ?? 0);
+      setApplied(appliedLoans ?? 0);
+      setNotApplied(notAppliedLoans ?? 0);
+    }
+  }, [skipFetch, totalLoans, appliedLoans, notAppliedLoans]);
+
   // Load dates from localStorage
 const [isDateLoaded, setIsDateLoaded] = useState(false);
 
 useEffect(() => {
+  if (skipFetch) return;
   const storedStart = localStorage.getItem("startDate");
   const storedEnd = localStorage.getItem("endDate");
   if (storedStart && storedEnd) {
@@ -40,10 +58,10 @@ useEffect(() => {
     setEndDate(storedEnd);
   }
   setIsDateLoaded(true);
-}, []);
+}, [skipFetch]);
 
 useEffect(() => {
-  if (!isDateLoaded) return; // ✅ Wait until localStorage is loaded
+  if (skipFetch || !isDateLoaded) return; // ✅ Wait until localStorage is loaded
 
   const fetchLoanData = async () => {
     try {
@@ -57,7 +75,7 @@ useEffect(() => {
   };
 
   fetchLoanData();
-}, [isDateLoaded, startDate, endDate]);
+}, [skipFetch, isDateLoaded, startDate, endDate]);
 
 
 const totalCount = applied+notApplied || 1;
