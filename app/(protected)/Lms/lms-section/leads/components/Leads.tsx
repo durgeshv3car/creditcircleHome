@@ -20,16 +20,29 @@ interface LeadPageProps {
   token: string;
 }
 
+const INITIAL_FILTERS: SelectedValues = {
+  state: [],
+  city: [],
+  pincode: [],
+  dob: [],
+  netMonthlyIncome: [],
+  loanType: [],
+  profession: [],
+};
+
+const cloneFilters = (values: SelectedValues): SelectedValues =>
+  Object.fromEntries(
+    Object.entries(values).map(([key, val]) => [
+      key,
+      Array.isArray(val) ? [...val] : [],
+    ])
+  );
+
 const LeadPage: React.FC<LeadPageProps> = ({ token }) => {
-  const [selectedValues, setSelectedValues] = useState<SelectedValues>({
-    state: [],
-    city: [],
-    pincode: [],
-    dob: [],
-    netMonthlyIncome: [],
-    loanType: [],
-    profession: [],
-  });
+  const [selectedValues, setSelectedValues] =
+    useState<SelectedValues>(INITIAL_FILTERS);
+  const [appliedFilters, setAppliedFilters] =
+    useState<SelectedValues>(INITIAL_FILTERS);
   const [searchTerm, setSearchTerm] = useState("");
 
   const [data, setData] = useState<DataProps[]>([]);
@@ -183,19 +196,19 @@ const LeadPage: React.FC<LeadPageProps> = ({ token }) => {
       if (selected === "email") params.email = query;
       if (selected === "score") params.score = query;
 
-      if (selectedValues.state?.length) params.state = selectedValues.state;
-      if (selectedValues.city?.length) params.city = selectedValues.city;
-      if (selectedValues.pincode?.length)
-        params.pincode = selectedValues.pincode;
-      if (selectedValues.dob?.length) params.age = selectedValues.dob;
-      if (selectedValues.loanType?.length)
-        params.loanType = selectedValues.loanType;
-      if (selectedValues.profession?.length)
-        params.profession = selectedValues.profession;
-      if (selectedValues.netMonthlyIncome?.length)
-        params.netMonthlyIncome = selectedValues.netMonthlyIncome;
-      if (selectedValues.loanDataStatus?.length)
-        params.loanDataStatus = selectedValues.loanDataStatus;
+      if (appliedFilters.state?.length) params.state = appliedFilters.state;
+      if (appliedFilters.city?.length) params.city = appliedFilters.city;
+      if (appliedFilters.pincode?.length)
+        params.pincode = appliedFilters.pincode;
+      if (appliedFilters.dob?.length) params.age = appliedFilters.dob;
+      if (appliedFilters.loanType?.length)
+        params.loanType = appliedFilters.loanType;
+      if (appliedFilters.profession?.length)
+        params.profession = appliedFilters.profession;
+      if (appliedFilters.netMonthlyIncome?.length)
+        params.netMonthlyIncome = appliedFilters.netMonthlyIncome;
+      if (appliedFilters.loanDataStatus?.length)
+        params.loanDataStatus = appliedFilters.loanDataStatus;
 
       // ✅ Fetch data
       const result = await fetchUsers(params);
@@ -210,13 +223,13 @@ const LeadPage: React.FC<LeadPageProps> = ({ token }) => {
         selected === "firstName" ? query : null,
         selected === "phoneNumber" ? query : null,
         selected === "email" ? query : null,
-        selectedValues?.state,
-        selectedValues?.city,
-        selectedValues?.pincode,
-        selectedValues?.dob,
-        selectedValues?.netMonthlyIncome,
-        selectedValues?.loanType,
-        selectedValues?.profession,
+        appliedFilters?.state,
+        appliedFilters?.city,
+        appliedFilters?.pincode,
+        appliedFilters?.dob,
+        appliedFilters?.netMonthlyIncome,
+        appliedFilters?.loanType,
+        appliedFilters?.profession,
       ];
 
     } catch (error) {
@@ -232,7 +245,7 @@ const LeadPage: React.FC<LeadPageProps> = ({ token }) => {
     endDate,
     query,
     selected,
-    selectedValues,
+    appliedFilters,
   ]);
 
   // Load table columns
@@ -271,27 +284,40 @@ const LeadPage: React.FC<LeadPageProps> = ({ token }) => {
     currentPage,
   ]);
 
-  // Initial data and filters fetch - only after dates are loaded
+  // Apply selected filters only when Search is clicked
+  const handleSearch = useCallback(() => {
+    setCurrentPage(1);
+    setAppliedFilters(cloneFilters(selectedValues));
+  }, [selectedValues]);
+
+  // Clear applied filters when Reset / Clear all filters is clicked
+  const handleReset = useCallback(() => {
+    setCurrentPage(1);
+    setAppliedFilters(cloneFilters(INITIAL_FILTERS));
+  }, []);
+
+  // Fetch user data only when appliedFilters or table query/pagination changes
   useEffect(() => {
     if (datesLoaded) {
       fetchData();
+    }
+  }, [datesLoaded, fetchData, refresh]);
+
+  // Fetch cascading dropdown options when draft filter selections or searchTerm change
+  useEffect(() => {
+    if (datesLoaded) {
       fetchFilters();
     }
-  }, [
-    datesLoaded,
-    searchTerm,
-    fetchData,
-    fetchFilters,
-    refresh,
-    currentPage,
-    pageSize,
-  ]);
+  }, [datesLoaded, fetchFilters]);
 
   return (
     <div>
       <ExampleTwo
         selectedValues={selectedValues}
         setSelectedValues={setSelectedValues}
+        appliedFilters={appliedFilters}
+        onSearch={handleSearch}
+        onReset={handleReset}
         tableData={data}
         tableColumns={tableColumns}
         setRefresh={setRefresh}

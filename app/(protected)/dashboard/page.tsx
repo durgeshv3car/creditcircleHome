@@ -17,53 +17,54 @@ const OverviewChart = dynamic(() => import("./components/overview-chart"), {
 });
 
 const DashboardPage = () => {
-  const [apiCount, setApiCount] = useState("");
-  const [userCount, setUserCount] = useState("");
-  const [loanCount, setLoanCount] = useState("");
-  const [startDate, setStartDate] = useState<string | null>(null);
-  const [endDate, setEndDate] = useState<string | null>(null);
+  const [apiCount, setApiCount] = useState<number | undefined>(undefined);
+  const [userCount, setUserCount] = useState<number | undefined>(undefined);
+  const [loanCount, setLoanCount] = useState<number | undefined>(undefined);
+  const [appliedLoans, setAppliedLoans] = useState<number>(0);
+  const [notAppliedLoans, setNotAppliedLoans] = useState<number>(0);
+
   const lengthApi = useCallback(async () => {
     try {
       const result = await fetchApis();
       setApiCount(result.data.length);
     } catch (error) {
       console.error("Error fetching data:", error);
+      setApiCount(0);
     }
-  }, [startDate, endDate]);
+  }, []);
 
-const lengthUser = useCallback(async (startDate:string,endDate:string) => {
-  try {
-    const result = await fetchUsersLength(startDate || "", endDate || "");
-    setUserCount(result.data);
+  const lengthUser = useCallback(async (startDate: string, endDate: string) => {
+    try {
+      const result = await fetchUsersLength(startDate || "", endDate || "");
+      setUserCount(result.data);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      setUserCount(0);
+    }
+  }, []);
 
-  } catch (error) {
-    console.error("Error fetching data:", error);
-  }
-}, [startDate, endDate]);
-
-
- const lengthLoan = useCallback(async (startDate:string,endDate:string) => {
-  try {
-    const result = await fetchLoansLength(startDate || "", endDate || "");
-    setLoanCount(result.data);
-
-  } catch (error) {
-    console.error("Error fetching data:", error);
-  }
-}, []);
+  const lengthLoan = useCallback(async (startDate: string, endDate: string) => {
+    try {
+      const result = await fetchLoansLength(startDate || "", endDate || "");
+      setLoanCount(result.data ?? 0);
+      setAppliedLoans(result.appliedLoans ?? 0);
+      setNotAppliedLoans(result.notAppliedLoans ?? 0);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      setLoanCount(0);
+      setAppliedLoans(0);
+      setNotAppliedLoans(0);
+    }
+  }, []);
 
   useEffect(() => {
-    const storedStart = localStorage.getItem("startDate");
-    const storedEnd = localStorage.getItem("endDate");
+    const storedStart = localStorage.getItem("startDate") || "";
+    const storedEnd = localStorage.getItem("endDate") || "";
 
-    if (storedStart && storedEnd) {
-      setStartDate(storedStart);
-      setEndDate(storedEnd);
-    }
     lengthApi();
-    lengthUser(storedStart || "", storedEnd || "");
-    lengthLoan(storedStart || "", storedEnd || "");
-  }, []);
+    lengthUser(storedStart, storedEnd);
+    lengthLoan(storedStart, storedEnd);
+  }, [lengthApi, lengthUser, lengthLoan]);
   
  
   return (
@@ -116,7 +117,13 @@ const lengthUser = useCallback(async (startDate:string,endDate:string) => {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-6 pt-2 flex-1 flex flex-col justify-between">
-              <OverviewChart height={280} />
+              <OverviewChart
+                height={280}
+                totalLoans={loanCount ?? 0}
+                appliedLoans={appliedLoans}
+                notAppliedLoans={notAppliedLoans}
+                skipFetch
+              />
             </CardContent>
           </Card>
         </div>

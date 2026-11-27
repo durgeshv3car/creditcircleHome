@@ -13,11 +13,16 @@ export type SelectedValues = {
   [key: string]: string[]; // ✅ This enables dynamic keys
 };
 
+const INITIAL_FILTERS: SelectedValues = {
+  phoneNumber: [],
+  brand: [],
+};
+
 const LeadPage = ({ token }: { token: string }) => {
-  const [selectedValues, setSelectedValues] = useState<SelectedValues>({
-    phoneNumber: [],
-    brand: [],
-  });
+  const [selectedValues, setSelectedValues] =
+    useState<SelectedValues>(INITIAL_FILTERS);
+  const [appliedFilters, setAppliedFilters] =
+    useState<SelectedValues>(INITIAL_FILTERS);
 
 
 
@@ -45,19 +50,16 @@ const LeadPage = ({ token }: { token: string }) => {
       const activeFilters = {
         page: currentPage,
         pageSize: pageSize,
-        phoneNumber: selectedValues.phoneNumber,
-        brand: selectedValues.brand,
+        phoneNumber: appliedFilters.phoneNumber,
+        brand: appliedFilters.brand,
       };
 
       const result = await fetchDevices(activeFilters);
       setData(result.data || []);
       setTotalPages(result.pagination?.totalPages || 0);
       setRecordsCount(result.pagination?.totalRecords || 0);
-      setPageSize(
-        result.pagination?.totalRecords >= 20 ? 20 : result.pagination?.totalRecords || 20
-      );
       setAllFilterOptions({
-        phoneNumber: result.filters?.phoneNumbers || [],
+        phoneNumber: [],
         brand: result.filters?.brands || [],
       });
     } catch (error) {
@@ -88,13 +90,28 @@ const LeadPage = ({ token }: { token: string }) => {
 
   useEffect(() => {
     fetchData();
-  }, [refresh, currentPage, pageSize, JSON.stringify(selectedValues)]);
+  }, [refresh, currentPage, pageSize, appliedFilters]);
+
+  const handleFilter = () => {
+    setCurrentPage(1);
+    setAppliedFilters({
+      phoneNumber: [...(selectedValues.phoneNumber || [])],
+      brand: [...(selectedValues.brand || [])],
+    });
+  };
+
+  const handleReset = () => {
+    setCurrentPage(1);
+    setAppliedFilters({ phoneNumber: [], brand: [] });
+  };
 
   return (
     <div>
       <ExampleTwo
         selectedValues={selectedValues}
         setSelectedValues={setSelectedValues}
+        onFilter={handleFilter}
+        onReset={handleReset}
         tableData={data}
         tableColumns={columns}
         allFilterOptions={allFilterOptions}

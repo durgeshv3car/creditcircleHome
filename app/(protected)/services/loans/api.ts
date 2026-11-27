@@ -4,8 +4,21 @@ export const fetchLoans = async (params: any) => {
   try {
     const response = await axios.get(`${BASE_URL}/all-loan-application`, { params });
     return response.data;
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return { data: [], currentPage: 1, totalPages: 0, totalRecords: 0 };
+    }
     console.error("Error fetching loans:", error);
+    throw error;
+  }
+};
+
+export const fetchLoanFilters = async (params?: { phoneSearch?: string; phoneOnly?: boolean }) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/loan-application-filters`, { params });
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching loan filters:", error);
     throw error;
   }
 };

@@ -60,7 +60,25 @@ const StatisticsBlock = ({
     colors: [chartColor],
 
     tooltip: {
-      theme: mode === "dark" ? "dark" : "light",
+      enabled: false,
+    },
+    markers: {
+      size: 0,
+      hover: {
+        size: 0,
+      },
+    },
+    states: {
+      hover: {
+        filter: {
+          type: "none",
+        },
+      },
+      active: {
+        filter: {
+          type: "none",
+        },
+      },
     },
     grid: {
       show: false,
@@ -100,7 +118,7 @@ const StatisticsBlock = ({
     <Card className={cn("rounded-sm border border-slate-200/80 shadow-sm bg-white hover:shadow-md transition-all duration-200", className)}>
       <CardContent className="py-5 px-5">
         <div className="flex items-center gap-4">
-          <div className="flex-none">
+          <div className="flex-none pointer-events-none select-none">
             <Chart
               options={options}
               series={chartSeries}
@@ -114,7 +132,11 @@ const StatisticsBlock = ({
               {title}
             </div>
             <div className="text-slate-900 text-2xl font-bold tracking-tight">
-              {total ?? "-"}
+              {total === undefined || total === null ? (
+                <div className="h-7 w-20 bg-slate-200/70 rounded animate-pulse mt-1" />
+              ) : (
+                total
+              )}
             </div>
           </div>
         </div>

@@ -44,3 +44,20 @@ export const fetchDevices = async (filters: any = {}) => {
     throw error;
   }
 };
+
+export const fetchDevicePhoneNumbers = async (params: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+} = {}) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/devices/phone-numbers`, {
+      params,
+      headers: { "Content-Type": "application/json" },
+    });
+    return response.data;
+  } catch (error: any) {
+    console.error("❌ Error fetching device phone numbers:", error.response?.data || error.message);
+    throw error;
+  }
+};
