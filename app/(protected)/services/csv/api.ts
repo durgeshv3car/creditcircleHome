@@ -32,7 +32,7 @@ export const VerifyOtp = async (otp: any) => {
   }
 };
 
-// Create a new user
+// Send OTP for data export
 export const createOtp = async () => {
   try {
     const res = await axios.get(`${BASE_URL}/data/send/otp`, {
@@ -45,7 +45,9 @@ export const createOtp = async () => {
       data: res.data,
     };
   } catch (error: any) {
-    console.error("Error creating user:", error.message || error);
-    return { success: false };
+    return {
+      success: false,
+      message: error?.response?.data?.message || error?.message || "Failed to send OTP",
+    };
   }
 };
