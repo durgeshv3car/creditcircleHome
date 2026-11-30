@@ -211,9 +211,11 @@ const ExampleTwo = <TData extends Record<string, any>>({
   const [rowSelection, setRowSelection] = React.useState<
     Record<string, boolean>
   >({});
+  const [selectAllAcrossPages, setSelectAllAcrossPages] = React.useState(false);
   const [selectedRowsData, setSelectedRowsData] = React.useState<DataProps[]>(
     []
   );
+  const selectedRowsCacheRef = React.useRef<Record<string, DataProps>>({});
   const [globalFilter, setGlobalFilter] = React.useState("");
 
   const [type, setType] = React.useState<string | null>(null);
@@ -247,9 +249,41 @@ const ExampleTwo = <TData extends Record<string, any>>({
     setVisibleData(tableData);
   }, [tableData]);
 
+  // Clear selection when applied filters change
+  React.useEffect(() => {
+    setSelectAllAcrossPages(false);
+    setRowSelection({});
+    selectedRowsCacheRef.current = {};
+  }, [appliedFilters]);
+
+  // Sync page checkboxes while selectAllAcrossPages is active
+  React.useEffect(() => {
+    if (!selectAllAcrossPages || visibleData.length === 0) return;
+    setRowSelection((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      visibleData.forEach((row) => {
+        const id = String(row.id);
+        if (!next[id]) {
+          next[id] = true;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [selectAllAcrossPages, visibleData]);
+
+  const handleRowSelectionChange: React.Dispatch<
+    React.SetStateAction<Record<string, boolean>>
+  > = React.useCallback((updater) => {
+    setSelectAllAcrossPages(false);
+    setRowSelection(updater);
+  }, []);
+
   const table = useReactTable({
     data: visibleData,
     columns: tableColumns,
+    getRowId: (row, index) => String(row.id ?? index),
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
@@ -258,7 +292,7 @@ const ExampleTwo = <TData extends Record<string, any>>({
     getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: setPagination,
-    onRowSelectionChange: setRowSelection,
+    onRowSelectionChange: handleRowSelectionChange,
     onGlobalFilterChange: setGlobalFilter,
     state: {
       sorting,
@@ -271,11 +305,34 @@ const ExampleTwo = <TData extends Record<string, any>>({
   });
 
   React.useEffect(() => {
-    const selectedData = table
-      .getSelectedRowModel()
-      .rows.map((row) => row.original);
+    visibleData.forEach((row) => {
+      if (row?.id !== undefined && row?.id !== null) {
+        selectedRowsCacheRef.current[String(row.id)] = row;
+      }
+    });
+    const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id]);
+    const selectedData = selectedIds
+      .map((id) => selectedRowsCacheRef.current[id])
+      .filter(Boolean);
     setSelectedRowsData(selectedData);
-  }, [table, rowSelection]);
+  }, [visibleData, rowSelection]);
+
+  const handleSelectAllAcrossPages = () => {
+    setSelectAllAcrossPages(true);
+    const next: Record<string, boolean> = {};
+    visibleData.forEach((row) => {
+      if (row?.id !== undefined && row?.id !== null) {
+        next[String(row.id)] = true;
+      }
+    });
+    setRowSelection(next);
+  };
+
+  const handleClearSelection = () => {
+    setSelectAllAcrossPages(false);
+    setRowSelection({});
+    selectedRowsCacheRef.current = {};
+  };
 
   React.useEffect(() => {
     const creatingNotification = searchParams?.get("createnotification");
@@ -582,6 +639,8 @@ const ExampleTwo = <TData extends Record<string, any>>({
                 selectedRowsData={selectedRowsData}
                 selected={selected}
                 selectedValues={appliedFilters}
+                selectAllAcrossPages={selectAllAcrossPages}
+                recordsCount={recordsCount}
               />
             </React.Suspense>
 
@@ -597,16 +656,31 @@ const ExampleTwo = <TData extends Record<string, any>>({
         </div>
 
         {/* Selected Rows Banner if any */}
-        {selectedRowsData.length > 0 && (
-          <div className="flex items-center justify-between p-3 mb-3 bg-[#FFF1ED]/60 border border-[#FFD7CC] rounded-sm text-xs font-semibold text-[#EA580C]">
-            <span>{selectedRowsData.length} lead{selectedRowsData.length > 1 ? "s" : ""} selected</span>
-            <button
-              type="button"
-              onClick={() => setRowSelection({})}
-              className="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-2.5 py-1 rounded-sm border border-slate-200 shadow-2xs cursor-pointer"
-            >
-              Clear selection
-            </button>
+        {(selectedRowsData.length > 0 || selectAllAcrossPages) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 mb-3 bg-[#FFF1ED]/60 border border-[#FFD7CC] rounded-sm text-xs font-semibold text-[#EA580C]">
+            <span>
+              {selectAllAcrossPages
+                ? `All ${recordsCount.toLocaleString()} leads selected.`
+                : `${selectedRowsData.length} lead${selectedRowsData.length > 1 ? "s" : ""} selected.`}
+            </span>
+            <div className="flex items-center gap-2">
+              {!selectAllAcrossPages && recordsCount > selectedRowsData.length && (
+                <button
+                  type="button"
+                  onClick={handleSelectAllAcrossPages}
+                  className="text-xs font-bold text-[#EA580C] hover:text-white bg-white hover:bg-[#FF6B4A] px-2.5 py-1 rounded-sm border border-[#FFD7CC] hover:border-[#FF6B4A] shadow-2xs transition-colors cursor-pointer"
+                >
+                  Select all
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleClearSelection}
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-2.5 py-1 rounded-sm border border-slate-200 shadow-2xs cursor-pointer"
+              >
+                Clear selection
+              </button>
+            </div>
           </div>
         )}
 
@@ -872,11 +946,11 @@ const ExampleTwo = <TData extends Record<string, any>>({
       <React.Suspense fallback={<div>Loading...</div>}>
         {isModalOpenOffer && (
           <OfferSelectionModal
-            selectedRowsData={selectedRowsData}
+            selectedRowsData={selectAllAcrossPages ? [] : selectedRowsData}
             isOpen={isModalOpenOffer}
             onClose={() => setIsModalOpenOffer(false)}
             onSelectOffer={(offer) => setSelectedOffer(offer)}
-            selected={selected}
+            selected={selectAllAcrossPages ? "all" : selected}
             selectedValues={appliedFilters}
           />
         )}

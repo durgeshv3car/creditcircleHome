@@ -16,7 +16,7 @@ import {
   Plus,
 } from "lucide-react";
 import { addcsv, createOtp } from "@/app/(protected)/services/csv/api";
-import { toast } from "@/components/ui/use-toast";
+import { toast } from "sonner";
 import { ColumnDef } from "@tanstack/react-table";
 import { DataProps } from "../table/columns";
 import { SelectedValues } from "../components/Leads";
@@ -29,6 +29,8 @@ export interface ImportExportButtonsProps<TData = any> {
   selectedRowsData: DataProps[];
   selected: string;
   selectedValues: SelectedValues;
+  selectAllAcrossPages?: boolean;
+  recordsCount?: number;
 }
 
 const ImportExportButtons = <TData extends Record<string, any> = any>({
@@ -38,6 +40,8 @@ const ImportExportButtons = <TData extends Record<string, any> = any>({
   selectedRowsData,
   selected,
   selectedValues,
+  selectAllAcrossPages = false,
+  recordsCount = 0,
 }: ImportExportButtonsProps<TData>) => {
   const [isLoading, setIsLoading] = useState(false);
   const [openOtp, setOpenOtp] = useState(false);
@@ -62,23 +66,17 @@ const ImportExportButtons = <TData extends Record<string, any> = any>({
 
           if (result.success) {
             refreshData();
-            toast({
-              title: "Success",
-              description: "CSV file imported successfully",
-            });
+            toast.success("CSV file imported successfully");
           } else {
             throw new Error("Failed to import CSV");
           }
         } catch (error) {
           console.error("Error importing CSV:", error);
-          toast({
-            title: "Error",
-            description:
-              error instanceof Error
-                ? error.message
-                : "Failed to import CSV file",
-            variant: "destructive",
-          });
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Failed to import CSV file"
+          );
         } finally {
           setIsLoading(false);
         }
@@ -110,23 +108,17 @@ const ImportExportButtons = <TData extends Record<string, any> = any>({
 
           if (result.success) {
             refreshData();
-            toast({
-              title: "Success",
-              description: "XLSX file imported successfully",
-            });
+            toast.success("XLSX file imported successfully");
           } else {
             throw new Error("Failed to import XLSX");
           }
         } catch (error) {
           console.error("Error importing XLSX:", error);
-          toast({
-            title: "Error",
-            description:
-              error instanceof Error
-                ? error.message
-                : "Failed to import XLSX file",
-            variant: "destructive",
-          });
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Failed to import XLSX file"
+          );
         } finally {
           setIsLoading(false);
         }
@@ -135,127 +127,77 @@ const ImportExportButtons = <TData extends Record<string, any> = any>({
     input.click();
   };
 
- const downloadCSV = () => {
-  const params = new URLSearchParams();
+  const submitExportForm = (endpoint: "csv" | "xlxs") => {
+    const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+    const params = new URLSearchParams();
 
-  Object.entries(selectedValues).forEach(([key, values]) => {
-    if (Array.isArray(values) && values.length > 0) {
-      values.forEach((value) => params.append(key, value));
+    const useSelectedIds =
+      !selectAllAcrossPages && selectedRowsData.length > 0;
+
+    if (!useSelectedIds) {
+      Object.entries(selectedValues || {}).forEach(([key, values]) => {
+        if (Array.isArray(values) && values.length > 0) {
+          values.forEach((value) => params.append(key, value));
+        }
+      });
     }
-  });
 
-  const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  const userIds =
-    selectedRowsData.length >= 1
+    const userIds = useSelectedIds
       ? selectedRowsData.map((row) => row.id)
-      : selected === "all"
-      ? "all"
-      : [];
+      : "all";
 
-  // 🔥 Hidden form (POST + STREAM DOWNLOAD)
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.action = `${BASE_URL}/data/csv?${params.toString()}`;
+    const queryString = params.toString();
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = `${BASE_URL}/data/${endpoint}${queryString ? `?${queryString}` : ""}`;
 
-  const input = document.createElement("input");
-  input.type = "hidden";
-  input.name = "userIds";
-  input.value = JSON.stringify(userIds);
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "userIds";
+    input.value = JSON.stringify(userIds);
 
-  form.appendChild(input);
-  document.body.appendChild(form);
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+    document.body.removeChild(form);
+  };
 
-  form.submit();
-  document.body.removeChild(form);
-};
-
-
-const downloadXLSX = (selectedValues = {}) => {
-  const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  /* 🔹 Build query params */
-  const params = new URLSearchParams();
-
-  Object.entries(selectedValues).forEach(([key, values]) => {
-    if (Array.isArray(values) && values.length > 0) {
-      values.forEach((value) => params.append(key, value));
-    }
-  });
-
-  const userIds =
-    selectedRowsData.length >= 1
-      ? selectedRowsData.map((row) => row.id)
-      : selected === "all"
-      ? "all"
-      : [];
-
-  /* 🔥 Hidden POST form (REQUIRED) */
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.action = `${BASE_URL}/data/xlxs?${params.toString()}`;
-
-  /* 🔹 userIds field */
-  const input = document.createElement("input");
-  input.type = "hidden";
-  input.name = "userIds";
-  input.value = JSON.stringify(userIds);
-
-  form.appendChild(input);
-  document.body.appendChild(form);
-
-  /* ⬇ Native browser download */
-  form.submit();
-
-  /* 🧹 Cleanup */
-  document.body.removeChild(form);
-};
+  const downloadCSV = () => submitExportForm("csv");
+  const downloadXLSX = () => submitExportForm("xlxs");
 
   const onOtpVerified = async () => {
     if (exportType === "csv") {
       try {
         await downloadCSV();
-        toast({
-          title: "Success",
-          description: "CSV file exported successfully",
-        });
+        toast.success("CSV file exported successfully");
       } catch (error) {
         console.error("Error exporting CSV:", error);
-        toast({
-          title: "Error",
-          description: "Failed to export CSV file",
-          variant: "destructive",
-        });
+        toast.error("Failed to export CSV file");
       }
     }
     if (exportType === "xlsx") {
       try {
         await downloadXLSX();
-
-        toast({
-          title: "Success",
-          description: "XLSX file exported successfully",
-        });
+        toast.success("XLSX file exported successfully");
       } catch (error) {
         console.error("Error exporting XLSX:", error);
-        toast({
-          title: "Error",
-          description: "Failed to export XLSX file",
-          variant: "destructive",
-        });
+        toast.error("Failed to export XLSX file");
       }
     }
   };
 
-const handleExportCSV = async () => {
-  setExportType("csv");
-  await createOtp();      
-  setOpenOtp(true);       
-};
-
-const handleExportXLSX = async () => {
-  setExportType("xlsx");
-  await createOtp();
+const triggerExport = async (type: "csv" | "xlsx") => {
+  setExportType(type);
+  const res = await createOtp();
+  if (!res?.success) {
+    toast.error("Unable to send export OTP", {
+      description:
+        res?.message && res.message !== "Failed to send OTP"
+          ? res.message
+          : "Could not deliver the verification code. Please try again.",
+    });
+    return;
+  }
   setOpenOtp(true);
 };
 
@@ -278,14 +220,14 @@ const handleExportXLSX = async () => {
           align="end"
         >
           <DropdownMenuItem
-            onClick={handleExportCSV}
+            onClick={() => triggerExport("csv")}
             className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-[#EA580C] hover:bg-[#FFF1ED] cursor-pointer transition-colors"
           >
             <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-600" />
             <span>Export CSV</span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={handleExportXLSX}
+            onClick={() => triggerExport("xlsx")}
             className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-[#EA580C] hover:bg-[#FFF1ED] cursor-pointer transition-colors"
           >
             <FileSpreadsheet className="mr-2 h-4 w-4 text-[#EA580C]" />
