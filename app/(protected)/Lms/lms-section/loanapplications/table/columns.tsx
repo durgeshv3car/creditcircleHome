@@ -74,6 +74,7 @@ const formatDisplayDate = (dateStr?: string | null) => {
       day: "numeric",
       month: "short",
       year: "numeric",
+      timeZone: "Asia/Kolkata",
     });
   } catch {
     return String(dateStr);

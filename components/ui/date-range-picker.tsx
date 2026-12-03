@@ -20,6 +20,14 @@ export interface DateRangePickerProps {
   value?: DateRange | undefined;
 }
 
+function parseLocalDateInput(value: string): Date | undefined {
+  if (!value) return undefined;
+  const parts = value.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return undefined;
+  const [year, month, day] = parts;
+  return new Date(year, month - 1, day);
+}
+
 export function DateRangePicker({
   className,
   onDateRangeChange,
@@ -32,19 +40,26 @@ export function DateRangePicker({
   const handleSelect = (newDate: DateRange | undefined) => {
     setTempDate(newDate);
   };
-  console.log("Temp Date:", tempDate);
 
   const handleApply = () => {
-    setDate(tempDate);
-    onDateRangeChange?.(tempDate);
+    // If the user clicks only one date on the calendar (from set, to undefined),
+    // treat it as a single-day range [from, from] so localStorage and reload stay in sync.
+    const normalizedRange: DateRange | undefined = tempDate?.from
+      ? { from: tempDate.from, to: tempDate.to ?? tempDate.from }
+      : tempDate;
+
+    setDate(normalizedRange);
+    setTempDate(normalizedRange);
+    onDateRangeChange?.(normalizedRange);
     setIsOpen(false);
-    if (tempDate?.from && tempDate?.to) {
+    if (normalizedRange?.from && normalizedRange?.to) {
       window.location.reload();
     }
   };
 
   const handleCancel = () => {
     setTempDate(date);
+    setIsOpen(false);
   };
 
   React.useEffect(() => {
@@ -223,11 +238,9 @@ export function DateRangePicker({
                           : ""
                       }
                       onChange={(e) => {
-                        const newDate = e.target.value
-                          ? new Date(e.target.value)
-                          : undefined;
+                        const newDate = parseLocalDateInput(e.target.value);
                         setTempDate((prev) => {
-                          let updated = {
+                          const updated = {
                             from: newDate,
                             to: prev?.to ?? undefined,
                           };
@@ -275,11 +288,9 @@ export function DateRangePicker({
                         tempDate?.to ? format(tempDate.to, "yyyy-MM-dd") : ""
                       }
                       onChange={(e) => {
-                        const newDate = e.target.value
-                          ? new Date(e.target.value)
-                          : undefined;
+                        const newDate = parseLocalDateInput(e.target.value);
                         setTempDate((prev) => {
-                          let updated = {
+                          const updated = {
                             from: prev?.from ?? undefined,
                             to: newDate,
                           };
