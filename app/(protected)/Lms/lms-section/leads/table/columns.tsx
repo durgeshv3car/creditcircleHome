@@ -61,12 +61,25 @@ const formatDisplayDate = (dateStr?: string | null) => {
     return "—";
   }
   try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return String(dateStr);
+    const trimmed = String(dateStr).trim();
+    const dateOnlyMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnlyMatch) {
+      const [, y, m, day] = dateOnlyMatch;
+      const localDate = new Date(Number(y), Number(m) - 1, Number(day));
+      return localDate.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    }
+
+    const d = new Date(trimmed);
+    if (isNaN(d.getTime())) return trimmed;
     return d.toLocaleDateString("en-GB", {
       day: "numeric",
       month: "short",
       year: "numeric",
+      timeZone: "Asia/Kolkata",
     });
   } catch {
     return String(dateStr);
